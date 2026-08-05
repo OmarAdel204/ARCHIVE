@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Machine Locator — S8 / S9</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14171a;
+    --panel: #1c2126;
+    --panel-raised: #232a30;
+    --hairline: #33393f;
+    --amber: #ffb000;
+    --amber-dim: #7a5600;
+    --green: #3ddc97;
+    --red: #ff5c5c;
+    --text: #e8e6df;
+    --text-dim: #8a9098;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; min-height:100vh;
+    background: radial-gradient(1200px 800px at 50% -10%, #1a1f24 0%, var(--bg) 60%);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  body{
+    display:flex; flex-direction:column; align-items:center;
+    padding:28px 16px 60px;
+  }
+
+  .plate{
+    width:100%; max-width:460px;
+    background:var(--panel);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 20px 50px rgba(0,0,0,0.45);
+    overflow:visible;
+  }
+
+  .header{
+    padding:20px 22px 16px;
+    border-bottom:1px solid var(--hairline);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .header .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:0.14em;
+    color:var(--text-dim); text-transform:uppercase;
+  }
+  .header .shelf-tag{
+    font-family:var(--mono); font-size:13px; font-weight:600;
+    color:var(--amber); border:1px solid var(--amber-dim);
+    padding:4px 9px; border-radius:5px; letter-spacing:0.04em;
+  }
+  h1{
+    font-size:19px; font-weight:600; margin:12px 22px 2px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    margin:0 22px 20px; font-size:13px; color:var(--text-dim); line-height:1.5;
+  }
+
+  .input-wrap{
+    margin:0 22px 6px;
+    position:relative;
+  }
+  label{
+    display:block; font-size:11px; font-weight:600; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--text-dim); margin-bottom:8px;
+  }
+  #idInput{
+    width:100%;
+    font-family:var(--mono);
+    font-size:26px;
+    letter-spacing:0.06em;
+    padding:14px 14px;
+    background:#0f1215;
+    border:1.5px solid var(--hairline);
+    border-radius:9px;
+    color:var(--text);
+    outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+    position:relative; z-index:2;
+  }
+  #idInput::placeholder{ color:#4a5158; letter-spacing:0.04em; }
+  #idInput:focus{
+    border-color:var(--amber-dim);
+    box-shadow:0 0 0 3px rgba(255,176,0,0.12);
+  }
+
+  /* --- Autocomplete dropdown --- */
+  .dropdown{
+    position:absolute;
+    top:calc(100% + 6px);
+    left:0; right:0;
+    background:#0f1215;
+    border:1.5px solid var(--amber-dim);
+    border-radius:9px;
+    box-shadow:0 12px 28px rgba(0,0,0,0.55);
+    overflow:hidden;
+    z-index:10;
+    display:none;
+    max-height:260px;
+    overflow-y:auto;
+  }
+  .dropdown.show{ display:block; }
+  .dd-item{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px;
+    cursor:pointer;
+    border-bottom:1px solid var(--hairline);
+    transition:background .1s ease;
+  }
+  .dd-item:last-child{ border-bottom:none; }
+  .dd-item:hover, .dd-item.active{ background:#1c2126; }
+  .dd-item .dd-id{
+    font-family:var(--mono); font-size:15px; color:var(--text);
+    letter-spacing:0.03em;
+  }
+  .dd-item .dd-id b{ color:var(--amber); font-weight:700; }
+  .dd-item .dd-loc{
+    font-family:var(--mono); font-size:13px; font-weight:600;
+    color:var(--green);
+  }
+  .dd-empty{
+    padding:14px; font-size:13px; color:var(--text-dim); text-align:center;
+    font-family:var(--mono);
+  }
+
+  .hint{
+    margin:8px 22px 22px; font-size:12px; color:var(--text-dim);
+  }
+
+  .readout{
+    margin:0 22px 24px;
+    border-radius:10px;
+    border:1px solid var(--hairline);
+    background: linear-gradient(180deg, #0d1013 0%, #0a0c0e 100%);
+    min-height:118px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px;
+    padding:18px;
+    text-align:center;
+  }
+  .readout .status-label{
+    font-family:var(--mono); font-size:11px; letter-spacing:0.14em;
+    text-transform:uppercase; color:#565d64;
+  }
+  .readout .loc{
+    font-family:var(--mono); font-weight:700; font-size:44px; line-height:1.2;
+    color:#2a2f34; letter-spacing:0.02em;
+    transition:color .2s ease, text-shadow .2s ease;
+    word-break:break-word;
+  }
+  .readout .meta{
+    font-family:var(--mono); font-size:12px; color:#565d64; min-height:16px;
+  }
+  .readout.found .loc{
+    color:var(--amber);
+    text-shadow:0 0 18px rgba(255,176,0,0.45), 0 0 2px rgba(255,176,0,0.6);
+  }
+  .readout.found .meta{ color:var(--text-dim); }
+  .readout.notfound .loc{
+    font-size:22px; color:var(--red);
+    text-shadow:0 0 14px rgba(255,92,92,0.35);
+  }
+  .readout.idle .loc{ font-size:56px; }
+
+  .keypad{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:8px;
+    padding:0 22px 22px;
+  }
+  .key{
+    font-family:var(--mono); font-size:19px; font-weight:600;
+    background:var(--panel-raised); border:1px solid var(--hairline);
+    color:var(--text); border-radius:8px; padding:14px 0;
+    cursor:pointer; user-select:none;
+    transition:background .1s ease, transform .05s ease;
+  }
+  .key:active{ background:#2a3138; transform:scale(0.97); }
+  .key.wide{ grid-column:span 2; font-size:13px; letter-spacing:0.05em; color:var(--text-dim); }
+  .key.clear{ color:var(--red); }
+
+  footer{
+    margin-top:16px; font-size:11px; color:#565d64; text-align:center;
+    font-family:var(--mono); letter-spacing:0.04em;
+  }
+
+  @media (max-width:400px){
+    .readout .loc{ font-size:38px; }
+    #idInput{ font-size:22px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="plate">
+    <div class="header">
+      <span class="eyebrow">Machine Locator</span>
+      <span class="shelf-tag">S8 · S9</span>
+    </div>
+
+    <h1>Find a machine</h1>
+    <p class="sub">Start typing the 9-digit ID — matches appear below as you go. Tap one, or keep typing the full number.</p>
+
+    <div class="input-wrap">
+      <label for="idInput">Machine ID</label>
+      <input id="idInput" type="text" inputmode="numeric" placeholder="011-1005-01" autocomplete="off" maxlength="14">
+      <div class="dropdown" id="dropdown"></div>
+    </div>
+    <div class="hint" id="hint">&nbsp;</div>
+
+    <div class="readout idle" id="readout">
+      <div class="status-label" id="statusLabel">Ready</div>
+      <div class="loc" id="locOut">— —</div>
+      <div class="meta" id="metaOut">&nbsp;</div>
+    </div>
+
+    <div class="keypad">
+      <button class="key" data-k="1">1</button>
+      <button class="key" data-k="2">2</button>
+      <button class="key" data-k="3">3</button>
+      <button class="key" data-k="4">4</button>
+      <button class="key" data-k="5">5</button>
+      <button class="key" data-k="6">6</button>
+      <button class="key" data-k="7">7</button>
+      <button class="key" data-k="8">8</button>
+      <button class="key" data-k="9">9</button>
+      <button class="key wide clear" data-k="clear">CLEAR</button>
+      <button class="key" data-k="0">0</button>
+      <button class="key" data-k="back">⌫</button>
+    </div>
+  </div>
+
+  <footer>S8 · 21 SLOTS · A1–C7 &nbsp;/&nbsp; S9 · 21 SLOTS · A1–C7</footer>
+
+<script>
+  // Unique machine IDs with all shelf slots they appear in (S8-xx / S9-xx)
+  const DATA = [{"id": "011-1001-00", "clean": "011100100", "locations": ["S8-A1", "S8-A2", "S8-A3"]}, {"id": "011-1002-00", "clean": "011100200", "locations": ["S8-A1", "S8-A2", "S8-A3"]}, {"id": "011-1003-00", "clean": "011100300", "locations": ["S8-A1", "S8-A2", "S8-A3"]}, {"id": "011-1004-00", "clean": "011100400", "locations": ["S8-A1", "S8-A2", "S8-A3"]}, {"id": "011-1005-00", "clean": "011100500", "locations": ["S8-A1"]}, {"id": "011-1005-01", "clean": "011100501", "locations": ["S8-A2"]}, {"id": "011-1005-02", "clean": "011100502", "locations": ["S8-A3"]}, {"id": "011-1006-00", "clean": "011100600", "locations": ["S8-A4", "S8-A5", "S8-A6"]}, {"id": "011-1007-00", "clean": "011100700", "locations": ["S8-A4", "S8-A5", "S8-A6"]}, {"id": "010-1009-00", "clean": "010100900", "locations": ["S8-A7", "S8-B1"]}, {"id": "010-1010-00", "clean": "010101000", "locations": ["S8-B2", "S8-B3"]}, {"id": "010-1013-00", "clean": "010101300", "locations": ["S8-B4", "S8-B5"]}, {"id": "011-1010-00", "clean": "011101000", "locations": ["S8-B6", "S8-B7"]}, {"id": "011-1012-00", "clean": "011101200", "locations": ["S8-C1", "S8-C2"]}, {"id": "011-1008-00", "clean": "011100800", "locations": ["S8-C3", "S8-C4"]}, {"id": "010-1014-00", "clean": "010101400", "locations": ["S8-C5", "S8-C6"]}, {"id": "010-1023-00", "clean": "010102300", "locations": ["S8-C7", "S9-A1", "S9-A2", "S9-A3"]}, {"id": "010-1024-00", "clean": "010102400", "locations": ["S9-A1", "S9-A2", "S9-A3"]}, {"id": "011-1009-00", "clean": "011100900", "locations": ["S9-A4", "S9-A5"]}, {"id": "011-1026-00", "clean": "011102600", "locations": ["S9-A6", "S9-A7"]}, {"id": "011-1027-00", "clean": "011102700", "locations": ["S9-A6", "S9-A7"]}, {"id": "010-1026-00", "clean": "010102600", "locations": ["S9-B1", "S9-B2"]}, {"id": "010-1027-00", "clean": "010102700", "locations": ["S9-B1", "S9-B2"]}, {"id": "010-1020-00", "clean": "010102000", "locations": ["S9-B3", "S9-B4", "S9-B5", "S9-B6"]}, {"id": "010-1021-00", "clean": "010102100", "locations": ["S9-B3", "S9-B4", "S9-B5", "S9-B6"]}, {"id": "010-1001-00", "clean": "010100100", "locations": ["S9-B7"]}, {"id": "012-1021-00", "clean": "012102100", "locations": ["S9-C1", "S9-C2"]}, {"id": "012-1022-00", "clean": "012102200", "locations": ["S9-C1", "S9-C2"]}, {"id": "012-1023-00", "clean": "012102300", "locations": ["S9-C1", "S9-C2"]}, {"id": "012-1024-00", "clean": "012102400", "locations": ["S9-C1", "S9-C2"]}, {"id": "010-1015-00", "clean": "010101500", "locations": ["S9-C3", "S9-C4", "S9-C5"]}, {"id": "010-1011-00", "clean": "010101100", "locations": ["S9-C6"]}, {"id": "010-1011-01", "clean": "010101101", "locations": ["S9-C7"]}];
+
+  const input = document.getElementById('idInput');
+  const readout = document.getElementById('readout');
+  const locOut = document.getElementById('locOut');
+  const metaOut = document.getElementById('metaOut');
+  const statusLabel = document.getElementById('statusLabel');
+  const hint = document.getElementById('hint');
+  const dropdown = document.getElementById('dropdown');
+
+  let activeIndex = -1;
+  let currentMatches = [];
+
+  function formatWithHighlight(id, cleanPrefix){
+    // id like 011-1005-01, highlight the digits typed so far
+    let count = 0, out = '';
+    for(const ch of id){
+      if(/[0-9]/.test(ch) && count < cleanPrefix.length){
+        out += '<b>' + ch + '</b>';
+        count++;
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function renderDropdown(clean){
+    dropdown.innerHTML = '';
+    activeIndex = -1;
+
+    if(clean.length === 0 || clean.length >= 9){
+      dropdown.classList.remove('show');
+      currentMatches = [];
+      return;
+    }
+
+    currentMatches = DATA.filter(d => d.clean.startsWith(clean)).slice(0, 8);
+
+    if(currentMatches.length === 0){
+      const div = document.createElement('div');
+      div.className = 'dd-empty';
+      div.textContent = 'No matching machines yet…';
+      dropdown.appendChild(div);
+      dropdown.classList.add('show');
+      return;
+    }
+
+    currentMatches.forEach((m, i) => {
+      const row = document.createElement('div');
+      row.className = 'dd-item';
+      row.dataset.index = i;
+      row.innerHTML =
+        `<span class="dd-id">${formatWithHighlight(m.id, clean)}</span>` +
+        `<span class="dd-loc">${m.locations.join(' / ')}</span>`;
+      row.addEventListener('click', () => selectMatch(m));
+      dropdown.appendChild(row);
+    });
+    dropdown.classList.add('show');
+  }
+
+  function selectMatch(m){
+    input.value = m.id;
+    dropdown.classList.remove('show');
+    search();
+  }
+
+  function search(){
+    const raw = input.value.trim();
+    const clean = raw.replace(/-/g, '');
+
+    renderDropdown(clean);
+
+    if(clean.length === 0){
+      readout.className = 'readout idle';
+      statusLabel.textContent = 'Ready';
+      locOut.textContent = '— —';
+      metaOut.innerHTML = '&nbsp;';
+      hint.innerHTML = '&nbsp;';
+      return;
+    }
+
+    if(clean.length < 9){
+      readout.className = 'readout idle';
+      statusLabel.textContent = 'Typing…';
+      locOut.textContent = '— —';
+      metaOut.innerHTML = '&nbsp;';
+      hint.textContent = `${clean.length}/9 digits — pick a match above or keep typing`;
+      return;
+    }
+
+    const exact = DATA.find(d => d.clean === clean);
+
+    if(exact){
+      readout.className = 'readout found';
+      statusLabel.textContent = exact.locations.length > 1 ? 'Found — multiple slots' : 'Found';
+      locOut.textContent = exact.locations.join(' / ');
+      metaOut.textContent = exact.id;
+      hint.innerHTML = '&nbsp;';
+    } else {
+      readout.className = 'readout notfound';
+      statusLabel.textContent = 'Not found';
+      locOut.textContent = 'NO MATCH';
+      metaOut.textContent = 'Check the ID and try again';
+      hint.innerHTML = '&nbsp;';
+    }
+  }
+
+  function updateActive(){
+    dropdown.querySelectorAll('.dd-item').forEach((el, i) => {
+      el.classList.toggle('active', i === activeIndex);
+    });
+  }
+
+  input.addEventListener('input', function(){
+    this.value = this.value.replace(/[^0-9-]/g, '');
+    search();
+  });
+
+  input.addEventListener('keydown', function(e){
+    if(!dropdown.classList.contains('show') || currentMatches.length === 0) return;
+    if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      activeIndex = Math.min(activeIndex + 1, currentMatches.length - 1);
+      updateActive();
+    } else if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      activeIndex = Math.max(activeIndex - 1, 0);
+      updateActive();
+    } else if(e.key === 'Enter' && activeIndex >= 0){
+      e.preventDefault();
+      selectMatch(currentMatches[activeIndex]);
+    } else if(e.key === 'Escape'){
+      dropdown.classList.remove('show');
+    }
+  });
+
+  document.addEventListener('click', function(e){
+    if(!e.target.closest('.input-wrap')){
+      dropdown.classList.remove('show');
+    }
+  });
+
+  document.querySelectorAll('.key').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.k;
+      if(k === 'clear'){
+        input.value = '';
+      } else if(k === 'back'){
+        input.value = input.value.slice(0, -1);
+      } else {
+        input.value += k;
+      }
+      input.focus();
+      search();
+    });
+  });
+
+  search();
+</script>
+</body>
+</html>
